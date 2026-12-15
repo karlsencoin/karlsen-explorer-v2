@@ -104,6 +104,12 @@ a:hover { color: var(--accent-hover); }
 .nav a.active { color: var(--seg-on-ink); background: var(--seg-on); }
 .header-tools { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .header-price { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+a.header-price:hover { color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; }
+/* KarlsenX trade link: same look as the Search button; the label is never shortened,
+   on narrow screens .header-tools wraps to its own row instead. */
+.trade-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 7px 14px; border-radius: var(--radius-sm); background: var(--seg-on); color: var(--seg-on-ink); font-weight: 600; font-size: 13px; }
+.trade-btn:hover { color: var(--seg-on-ink); opacity: 0.9; }
+.market-source { margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; }
 
 /* Page */
 main.container { padding-top: 40px; padding-bottom: 64px; min-height: calc(100vh - 140px); display: flex; flex-direction: column; gap: 28px; }

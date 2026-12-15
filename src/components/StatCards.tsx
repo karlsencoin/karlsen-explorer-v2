@@ -12,6 +12,7 @@ import {
   toBigInt,
 } from "../lib/format";
 import { useNow } from "../lib/useNow";
+import { KARLSENX_DATA_TITLE, KARLSENX_TRADE_TITLE, KARLSENX_URL } from "../lib/karlsenx";
 import { usePoll } from "../lib/usePoll";
 
 function Skel() {
@@ -143,6 +144,14 @@ export function MarketCard() {
         <span>
           Market cap <b>{data ? formatCompactUsd(data.market_cap.usd) : "—"}</b>
         </span>
+      </div>
+      <div className="stat-row market-source">
+        <span title={KARLSENX_DATA_TITLE}>
+          Market data provided by <a href={KARLSENX_URL} target="_blank" rel="noopener">KarlsenX</a>
+        </span>
+        <a href={KARLSENX_URL} target="_blank" rel="noopener" title={KARLSENX_TRADE_TITLE}>
+          Trade on KarlsenX <span aria-hidden="true">↗</span>
+        </a>
       </div>
     </Card>
   );

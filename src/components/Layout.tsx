@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { api } from "../api/client";
 import { formatSignedPercent, formatUsd } from "../lib/format";
+import { KARLSENX_DATA_TITLE, KARLSENX_TRADE_TITLE, KARLSENX_URL } from "../lib/karlsenx";
 import { usePoll } from "../lib/usePoll";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -17,10 +18,10 @@ function HeaderPrice() {
   if (!data) return <span className="header-price mono">KLS <span className="skeleton" /></span>;
   const ch = data.price_change_percentage_24h;
   return (
-    <span className="header-price mono">
+    <a className="header-price mono" href={KARLSENX_URL} target="_blank" rel="noopener" title={KARLSENX_DATA_TITLE}>
       KLS <span style={{ color: "var(--text)" }}>{formatUsd(data.current_price.usd, 8)}</span>{" "}
       <span style={{ color: ch >= 0 ? "var(--green-text)" : "var(--red-text)" }}>{formatSignedPercent(ch)}</span>
-    </span>
+    </a>
   );
 }
 
@@ -41,6 +42,9 @@ export function Layout() {
             ))}
           </nav>
           <div className="header-tools">
+            <a className="trade-btn" href={KARLSENX_URL} target="_blank" rel="noopener" title={KARLSENX_TRADE_TITLE}>
+              Trade KLS on KarlsenX <span aria-hidden="true">↗</span>
+            </a>
             <HeaderPrice />
             <ThemeToggle />
           </div>
@@ -55,6 +59,7 @@ export function Layout() {
           <nav aria-label="Footer">
             <a href="https://karlsencoin.org">karlsencoin.org</a>
             <a href="https://api.karlsencoin.org/">API</a>
+            <a href={KARLSENX_URL} target="_blank" rel="noopener" title={KARLSENX_TRADE_TITLE}>KarlsenX Exchange</a>
             <a href="https://github.com/karlsencoin/karlsen-explorer-v2">GitHub</a>
             <a href="https://discord.gg/QyrvshRBJV">Discord</a>
           </nav>
