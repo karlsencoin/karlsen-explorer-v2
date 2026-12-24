@@ -240,7 +240,7 @@ export function Distribution() {
   const tags = useAddressTags();
   const [params, setParams] = useSearchParams();
   const page = Math.max(0, Number(params.get("page") ?? "1") - 1) || 0;
-  const rich = useFetch(`rich:${page}`, (s) => api.richList(RICH_PAGE, page * RICH_PAGE, s));
+  const rich = useFetch(`rich:${page}`, (s) => api.richList(RICH_PAGE, page * RICH_PAGE, s), "rich");
   const sum = summary.data;
   const byId = new Map((sum?.tiers ?? []).map((t) => [t.tier, t]));
   const maxPct = Math.max(1, ...(sum?.tiers ?? []).map((t) => t.balance_percent));

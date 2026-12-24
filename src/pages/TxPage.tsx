@@ -6,16 +6,15 @@ import { AddressLink, BlockLink, TxLink } from "../components/Links";
 import { withPrefix } from "../lib/address";
 import { formatAge, formatUtc, groupInt, sompiToKls, toBigInt } from "../lib/format";
 import { useAddressTags } from "../lib/tags";
+import { isCoinbase, TX_STATUS, txStatus } from "../lib/txStatus";
 import { useFetch } from "../lib/useFetch";
-
-const COINBASE_SUBNETWORK = "0100000000000000000000000000000000000000";
 
 export function txTotals(t: TxJson) {
   const out = (t.outputs ?? []).reduce((a, o) => a + toBigInt(o.amount), 0n);
   const inputs = t.inputs ?? [];
   const resolved = inputs.every((i) => i.previous_outpoint_amount !== null);
   const inp = inputs.reduce((a, i) => a + toBigInt(i.previous_outpoint_amount ?? 0), 0n);
-  const coinbase = t.subnetwork_id === COINBASE_SUBNETWORK || inputs.length === 0;
+  const coinbase = isCoinbase(t);
   const fee = !coinbase && resolved && inputs.length ? inp - out : undefined;
   return { out, inp, fee, coinbase, resolved };
 }
@@ -24,6 +23,7 @@ function TxView({ t }: { t: TxJson }) {
   const tags = useAddressTags();
   const { out, fee, coinbase } = txTotals(t);
   const time = t.block_time ?? undefined;
+  const status = txStatus({ isAccepted: t.is_accepted, isCoinbase: coinbase, timeMs: t.block_time });
   return (
     <>
       <section className="card detail">
@@ -36,7 +36,13 @@ function TxView({ t }: { t: TxJson }) {
               </span>,
             ],
             ["Hash", <span className="mono break">{t.hash ?? "—"}</span>],
-            ["Status", t.is_accepted ? <span className="ok">accepted</span> : <span className="amber">not accepted yet</span>],
+            [
+              "Status",
+              <>
+                <span className={TX_STATUS[status].cls}>{TX_STATUS[status].label}</span>
+                {status === "accepted" ? null : <div className="muted small">{TX_STATUS[status].title}</div>}
+              </>,
+            ],
             ["Time", time ? <span className="mono">{formatUtc(time)} UTC · {formatAge(time)} ago</span> : "—"],
             ["Total output", <span className="mono">{sompiToKls(out)} KLS</span>],
             ["Fee", coinbase ? <span className="muted">coinbase, no fee</span> : fee !== undefined ? <span className="mono">{sompiToKls(fee)} KLS</span> : <span className="muted">unknown (inputs not resolved)</span>],

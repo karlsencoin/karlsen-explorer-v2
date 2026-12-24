@@ -67,6 +67,12 @@ export function tagInfo(label: string, from: "manual" | "auto"): TagInfo {
   return { label, entity, role, category: categorize(entity, label), source };
 }
 
+/** Tag as plain text: "KarlsenX Exchange · Hot wallet", "NonKYC · unconfirmed". */
+export function tagText(t: TagInfo): string {
+  const proof = t.source === "derived-unconfirmed" ? "unconfirmed" : t.source === "derived" ? "linked" : null;
+  return [t.entity, t.role, proof].filter(Boolean).join(" · ");
+}
+
 /** Text for the tag's tooltip: how much the tag can be trusted. */
 export function tagExplanation(t: TagInfo): string {
   switch (t.source) {

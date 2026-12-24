@@ -5,7 +5,8 @@ import { CopyButton, LoadState, PageTitle, Pager } from "../components/Common";
 import { AddressLink, TxLink } from "../components/Links";
 import { sameAddress, withPrefix } from "../lib/address";
 import { formatAge, formatUsd, formatUtc, groupInt, sompiToKls, toBigInt } from "../lib/format";
-import { useAddressTags, type TagDetails } from "../lib/tags";
+import { tagText, useAddressTags, type TagDetails } from "../lib/tags";
+import { isCoinbase, isVoid, TX_STATUS, txStatus, type TxStatus } from "../lib/txStatus";
 import { useFetch } from "../lib/useFetch";
 import { usePoll } from "../lib/usePoll";
 
@@ -24,6 +25,24 @@ export function netChange(t: TxJson, addr: string): bigint {
     }
   }
   return net;
+}
+
+/** Amount a transaction moved; struck through when it was never accepted. */
+function Change({ net, status }: { net: bigint; status: TxStatus }) {
+  const amount = (
+    <>
+      {net > 0n ? "+" : ""}
+      {sompiToKls(net)} <span className="muted">KLS</span>
+    </>
+  );
+  if (isVoid(status)) {
+    return (
+      <td className="num muted" title={TX_STATUS[status].title}>
+        <s>{amount}</s>
+      </td>
+    );
+  }
+  return <td className={`num ${net > 0n ? "pos" : net < 0n ? "neg" : ""}`}>{amount}</td>;
 }
 
 function Summary({ addr }: { addr: string }) {
@@ -58,7 +77,11 @@ function Summary({ addr }: { addr: string }) {
 
 function TxHistory({ addr, page, onPage }: { addr: string; page: number; onPage: (p: number) => void }) {
   const count = useFetch(`cnt:${addr}`, (s) => api.addressTxCount(addr, s));
-  const { data, error, loading } = useFetch(`txs:${addr}:${page}`, (s) => api.addressTxs(addr, TX_PAGE, page * TX_PAGE, s));
+  const { data, error, loading } = useFetch(
+    `txs:${addr}:${page}`,
+    (s) => api.addressTxs(addr, TX_PAGE, page * TX_PAGE, s),
+    `txs:${addr}`,
+  );
   return (
     <article className="card">
       <div className="table-scroll">
@@ -85,6 +108,7 @@ function TxHistory({ addr, page, onPage }: { addr: string; page: number; onPage:
             ) : (
               data.map((t) => {
                 const net = netChange(t, addr);
+                const status = txStatus({ isAccepted: t.is_accepted, isCoinbase: isCoinbase(t), timeMs: t.block_time });
                 return (
                   <tr key={t.transaction_id} style={{ opacity: loading ? 0.6 : 1 }}>
                     <td className="muted" title={t.block_time ? formatUtc(t.block_time) + " UTC" : ""}>
@@ -93,11 +117,10 @@ function TxHistory({ addr, page, onPage }: { addr: string; page: number; onPage:
                     <td>
                       <TxLink id={t.transaction_id} />
                     </td>
-                    <td className={`num ${net > 0n ? "pos" : net < 0n ? "neg" : ""}`}>
-                      {net > 0n ? "+" : ""}
-                      {sompiToKls(net)} <span className="muted">KLS</span>
+                    <Change net={net} status={status} />
+                    <td title={TX_STATUS[status].title}>
+                      <span className={TX_STATUS[status].cls}>{TX_STATUS[status].label}</span>
                     </td>
-                    <td>{t.is_accepted ? <span className="ok">accepted</span> : <span className="amber">pending</span>}</td>
                   </tr>
                 );
               })
@@ -111,7 +134,11 @@ function TxHistory({ addr, page, onPage }: { addr: string; page: number; onPage:
 }
 
 function Utxos({ addr, page, onPage }: { addr: string; page: number; onPage: (p: number) => void }) {
-  const { data, error, loading } = useFetch(`utxo:${addr}:${page}`, (s) => api.addressUtxos(addr, UTXO_PAGE, page * UTXO_PAGE, s));
+  const { data, error, loading } = useFetch(
+    `utxo:${addr}:${page}`,
+    (s) => api.addressUtxos(addr, UTXO_PAGE, page * UTXO_PAGE, s),
+    `utxo:${addr}`,
+  );
   return (
     <article className="card">
       {data ? (
@@ -172,7 +199,11 @@ const WALLET_PAGE = 25;
  */
 function WalletHistoryView({ addr, page, onPage, tags }: { addr: string; page: number; onPage: (p: number) => void; tags: TagDetails }) {
   const chain = useFetch(`chain:${addr}`, (s) => api.walletChain(addr, s));
-  const hist = useFetch(`whist:${addr}:${page}`, (s) => api.walletHistory(addr, WALLET_PAGE, page * WALLET_PAGE, s));
+  const hist = useFetch(
+    `whist:${addr}:${page}`,
+    (s) => api.walletHistory(addr, WALLET_PAGE, page * WALLET_PAGE, s),
+    `whist:${addr}`,
+  );
   const links = chain.data?.addresses ?? [];
   const funded = hist.data?.funded_addresses ?? [];
   return (
@@ -315,6 +346,7 @@ function WalletHistoryView({ addr, page, onPage, tags }: { addr: string; page: n
               ) : (
                 hist.data.transactions.map((t) => {
                   const net = BigInt(t.net_sompi);
+                  const status = txStatus({ isAccepted: t.is_accepted ?? true, isCoinbase: t.is_coinbase ?? false, timeMs: t.block_time });
                   return (
                     <tr key={t.transaction_id} style={{ opacity: hist.loading ? 0.6 : 1 }}>
                       <td className="muted" title={t.block_time ? formatUtc(t.block_time) + " UTC" : ""}>
@@ -352,10 +384,7 @@ function WalletHistoryView({ addr, page, onPage, tags }: { addr: string; page: n
                           <span className="muted">—</span>
                         )}
                       </td>
-                      <td className={`num ${net > 0n ? "pos" : net < 0n ? "neg" : ""}`}>
-                        {net > 0n ? "+" : ""}
-                        {sompiToKls(net)} <span className="muted">KLS</span>
-                      </td>
+                      <Change net={net} status={status} />
                     </tr>
                   );
                 })
@@ -387,7 +416,7 @@ export function AddressPage() {
   return (
     <>
       <PageTitle
-        eyebrow={tags[addr] ? `Address · ${tags[addr]}` : "Address"}
+        eyebrow={tags[addr] ? `Address · ${tagText(tags[addr])}` : "Address"}
         title={
           <span className="mono break title-hash">
             {addr} <CopyButton value={addr} label="Copy address" />

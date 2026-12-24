@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import type { LiveBlock, LiveTx } from "../live/feed";
 import { formatAge, formatLocal, formatUtc, groupInt, sompiToKls } from "../lib/format";
@@ -87,6 +86,7 @@ export function LatestBlocks(props: { blocks: LiveBlock[]; paused: boolean; onTo
 }
 
 export function LatestTransactions(props: {
+  /** Already without coinbases when `hideCoinbase` is set. */
   txs: LiveTx[];
   tags: TagDetails;
   hideCoinbase: boolean;
@@ -95,10 +95,8 @@ export function LatestTransactions(props: {
   onTogglePause: () => void;
   rows?: number;
 }) {
-  const rows = useMemo(
-    () => props.txs.filter((t) => !(props.hideCoinbase && t.coinbase)).slice(0, props.rows ?? 12),
-    [props.txs, props.hideCoinbase, props.rows],
-  );
+  const now = useNow(1000);
+  const rows = props.txs.slice(0, props.rows ?? 12);
   return (
     <article className="card">
       <div className="card-head">
@@ -115,6 +113,9 @@ export function LatestTransactions(props: {
         <table className="data">
           <thead>
             <tr>
+              <th scope="col" title="Time since the block that contains the transaction">
+                Age
+              </th>
               <th scope="col">Tx id</th>
               <th scope="col" className="num">
                 Amount
@@ -125,11 +126,14 @@ export function LatestTransactions(props: {
           <tbody>
             {rows.length === 0 ? (
               <tr className="empty-row">
-                <td colSpan={3}>{props.hideCoinbase ? "No non-coinbase transactions yet." : "Waiting for transactions…"}</td>
+                <td colSpan={4}>{props.hideCoinbase ? "No non-coinbase transactions in the last 24 hours." : "Waiting for transactions…"}</td>
               </tr>
             ) : (
               rows.map((t) => (
-                <tr key={`${t.blockHash}:${t.id}`} className="fresh">
+                <tr key={t.id} className="fresh">
+                  <td className="muted" title={`${formatUtc(t.timeMs)} UTC`}>
+                    {formatAge(t.timeMs, now)} ago
+                  </td>
                   <td>
                     <TxLink id={t.id} />
                   </td>

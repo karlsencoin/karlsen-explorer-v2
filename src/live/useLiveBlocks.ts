@@ -4,7 +4,21 @@ import { defaultFeed, type FeedStatus, type LiveBlock, type LiveFeed, type LiveT
 export interface LiveState {
   blocks: LiveBlock[]; // newest first
   txs: LiveTx[]; // newest first
+  /** Non-coinbase only. Kept apart, because the coinbase of every block would push them out of `txs` within two minutes. */
+  transfers: LiveTx[]; // newest first
   status: FeedStatus;
+}
+
+/**
+ * Adds `incoming` to `current`: each transaction once (parallel blocks often carry the
+ * same one, and a reconnect replays recent blocks), newest first. Sorting instead of
+ * prepending keeps replayed ones from landing above newer rows.
+ */
+export function mergeTxs(current: LiveTx[], incoming: LiveTx[], keep: number): LiveTx[] {
+  const known = new Set(current.map((t) => t.id));
+  const fresh = incoming.filter((t) => !known.has(t.id) && known.add(t.id));
+  if (!fresh.length) return current;
+  return [...fresh, ...current].sort((a, b) => b.timeMs - a.timeMs).slice(0, keep);
 }
 
 /**
@@ -13,8 +27,9 @@ export interface LiveState {
  * visible rows stop moving but nothing is lost.
  */
 export function useLiveBlocks(paused: boolean, keep = 20, feed: LiveFeed = defaultFeed): LiveState {
-  const [state, setState] = useState<LiveState>({ blocks: [], txs: [], status: "connecting" });
+  const [state, setState] = useState<LiveState>({ blocks: [], txs: [], transfers: [], status: "connecting" });
   const pending = useRef<LiveBlock[]>([]);
+  const pendingTransfers = useRef<LiveTx[]>([]);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
 
@@ -30,10 +45,17 @@ export function useLiveBlocks(paused: boolean, keep = 20, feed: LiveFeed = defau
       return {
         ...s,
         blocks,
-        txs: [...freshTxs, ...s.txs].slice(0, keep * 5),
+        txs: mergeTxs(s.txs, freshTxs, keep * 5),
+        transfers: mergeTxs(s.transfers, freshTxs.filter((t) => !t.coinbase), keep * 5),
       };
     });
   };
+
+  const applyTransfers = (incoming: LiveTx[]) =>
+    setState((s) => {
+      const transfers = mergeTxs(s.transfers, incoming, keep * 5);
+      return transfers === s.transfers ? s : { ...s, transfers };
+    });
 
   useEffect(
     () =>
@@ -43,12 +65,21 @@ export function useLiveBlocks(paused: boolean, keep = 20, feed: LiveFeed = defau
           else apply(blocks);
         },
         (status) => setState((s) => (s.status === status ? s : { ...s, status })),
+        (transfers) => {
+          if (pausedRef.current) pendingTransfers.current.push(...transfers);
+          else applyTransfers(transfers);
+        },
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [feed, keep],
   );
 
   useEffect(() => {
+    if (!paused && pendingTransfers.current.length) {
+      const buffered = pendingTransfers.current;
+      pendingTransfers.current = [];
+      applyTransfers(buffered);
+    }
     if (!paused && pending.current.length) {
       const buffered = pending.current;
       pending.current = [];

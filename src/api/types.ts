@@ -291,6 +291,9 @@ export interface WalletHistoryEntry {
   received_sompi: number;
   sent_sompi: number;
   net_sompi: number;
+  /** Older APIs omit both. */
+  is_accepted?: boolean;
+  is_coinbase?: boolean;
 }
 
 export interface FundedAddress {

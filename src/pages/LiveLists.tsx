@@ -27,7 +27,7 @@ export function TxsPage() {
     <>
       <PageTitle eyebrow="Live" title="Latest transactions" />
       <LatestTransactions
-        txs={live.txs}
+        txs={hideCoinbase ? live.transfers : live.txs}
         tags={tags}
         hideCoinbase={hideCoinbase}
         onToggleCoinbase={() => setHideCoinbase((v) => !v)}

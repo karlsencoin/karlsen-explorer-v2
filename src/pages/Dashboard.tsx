@@ -58,7 +58,7 @@ export function Dashboard() {
       <section className="live-grid" aria-label="Live activity">
         <LatestBlocks blocks={live.blocks} paused={paused} onTogglePause={() => setPaused((p) => !p)} />
         <LatestTransactions
-          txs={live.txs}
+          txs={hideCoinbase ? live.transfers : live.txs}
           tags={tags}
           hideCoinbase={hideCoinbase}
           onToggleCoinbase={toggleCoinbase}

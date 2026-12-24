@@ -38,8 +38,16 @@ export interface LiveBlock {
 export type FeedStatus = "connecting" | "live" | "degraded";
 
 export interface LiveFeed {
-  /** Delivers batches of new blocks, oldest first. Returns an unsubscribe function. */
-  subscribe(onBlocks: (blocks: LiveBlock[]) => void, onStatus: (s: FeedStatus) => void): () => void;
+  /**
+   * Delivers batches of new blocks, oldest first. `onTransfers` gets recent
+   * non-coinbase transactions that may be older than any delivered block.
+   * Returns an unsubscribe function.
+   */
+  subscribe(
+    onBlocks: (blocks: LiveBlock[]) => void,
+    onStatus: (s: FeedStatus) => void,
+    onTransfers?: (txs: LiveTx[]) => void,
+  ): () => void;
 }
 
 export function toLiveBlock(b: Block): LiveBlock {
@@ -143,6 +151,24 @@ interface WireBlock {
   txs: WireTx[];
 }
 
+/** Snapshot entry: a non-coinbase transaction with its block. */
+interface WireTransfer extends WireTx {
+  blockHash: string;
+  timestamp: number; // unix ms
+}
+
+function txFromWire(t: WireTx, blockHash: string, timeMs: number): LiveTx {
+  return {
+    id: t.id,
+    blockHash,
+    timeMs,
+    amountSompi: toBigInt(t.amount),
+    to: t.to,
+    outputs: t.outputs,
+    coinbase: t.coinbase,
+  };
+}
+
 function fromWire(b: WireBlock): LiveBlock {
   return {
     hash: b.hash,
@@ -150,53 +176,86 @@ function fromWire(b: WireBlock): LiveBlock {
     blueScore: toBigInt(b.blueScore),
     daaScore: toBigInt(b.daaScore),
     txCount: b.txCount,
-    txs: b.txs.map((t) => ({
-      id: t.id,
-      blockHash: b.hash,
-      timeMs: b.timestamp,
-      amountSompi: toBigInt(t.amount),
-      to: t.to,
-      outputs: t.outputs,
-      coinbase: t.coinbase,
-    })),
+    txs: b.txs.map((t) => txFromWire(t, b.hash, b.timestamp)),
   };
 }
 
-function parseBatch(data: string): LiveBlock[] {
+function parseBatch(data: string): { blocks: LiveBlock[]; transfers: LiveTx[] } {
   try {
-    const parsed = JSON.parse(data) as { blocks?: WireBlock[] };
-    return (parsed.blocks ?? []).map(fromWire);
+    const parsed = JSON.parse(data) as { blocks?: WireBlock[]; transfers?: WireTransfer[] };
+    return {
+      blocks: (parsed.blocks ?? []).map(fromWire),
+      // Only in snapshots, and only from karlsen-explorer-api 0.1.4 on.
+      transfers: (parsed.transfers ?? []).map((t) => txFromWire(t, t.blockHash, t.timestamp)),
+    };
   } catch {
-    return [];
+    return { blocks: [], transfers: [] };
   }
 }
 
+/** Wait before opening a new stream after the browser gave up; doubles up to the maximum. */
+const RECONNECT_MIN_MS = 2_000;
+const RECONNECT_MAX_MS = 30_000;
+
 /**
- * Server-Sent Events from /live/stream. EventSource reconnects by itself;
- * every (re)connect starts with a `snapshot`, duplicates are dropped by hash
- * in useLiveBlocks.
+ * Server-Sent Events from /live/stream. Every (re)connect starts with a `snapshot`;
+ * duplicates are dropped in useLiveBlocks.
+ *
+ * EventSource reconnects by itself only after a dropped connection. Any HTTP error
+ * while it does so (a 502 from nginx during an API restart, the API's 503 when full)
+ * closes it for good, so a closed source is replaced here with a growing delay.
  */
 export class SseFeed implements LiveFeed {
   constructor(private readonly url = `${API_BASE}/live/stream`) {}
 
-  subscribe(onBlocks: (blocks: LiveBlock[]) => void, onStatus: (s: FeedStatus) => void): () => void {
-    onStatus("connecting");
-    const es = new EventSource(this.url);
+  subscribe(
+    onBlocks: (blocks: LiveBlock[]) => void,
+    onStatus: (s: FeedStatus) => void,
+    onTransfers?: (txs: LiveTx[]) => void,
+  ): () => void {
+    let es: EventSource | undefined;
+    let timer: number | undefined;
+    let delay = RECONNECT_MIN_MS;
+
     const handle = (e: MessageEvent<string>) => {
       onStatus("live");
-      const blocks = parseBatch(e.data);
+      delay = RECONNECT_MIN_MS;
+      const { blocks, transfers } = parseBatch(e.data);
       // Snapshot blocks arrived before this page opened; only live batches get a seen time.
       if (e.type === "blocks") {
         const seenAt = Date.now();
         blocks.forEach((b) => (b.seenMs = seenAt));
       }
+      if (transfers.length) onTransfers?.(transfers);
       if (blocks.length) onBlocks(blocks);
     };
-    es.addEventListener("snapshot", handle as EventListener);
-    es.addEventListener("blocks", handle as EventListener);
-    es.onopen = () => onStatus("live");
-    es.onerror = () => onStatus(es.readyState === EventSource.CLOSED ? "degraded" : "connecting");
-    return () => es.close();
+
+    const open = () => {
+      const source = new EventSource(this.url);
+      es = source;
+      source.addEventListener("snapshot", handle as EventListener);
+      source.addEventListener("blocks", handle as EventListener);
+      source.onopen = () => onStatus("live");
+      source.onerror = () => {
+        if (source.readyState !== EventSource.CLOSED) {
+          onStatus("connecting"); // the browser is already retrying
+          return;
+        }
+        source.close();
+        onStatus("degraded");
+        // Up to 25 % jitter: after an API restart every open page reconnects at once.
+        window.clearTimeout(timer);
+        timer = window.setTimeout(open, delay * (1 + Math.random() / 4));
+        delay = Math.min(delay * 2, RECONNECT_MAX_MS);
+      };
+    };
+
+    onStatus("connecting");
+    open();
+    return () => {
+      window.clearTimeout(timer);
+      es?.close();
+    };
   }
 }
 
