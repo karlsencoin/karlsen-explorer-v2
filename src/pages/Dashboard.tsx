@@ -61,6 +61,7 @@ export function Dashboard() {
           txs={hideCoinbase ? live.transfers : live.txs}
           tags={tags}
           hideCoinbase={hideCoinbase}
+          loading={live.blocks.length === 0}
           onToggleCoinbase={toggleCoinbase}
           paused={paused}
           onTogglePause={() => setPaused((p) => !p)}

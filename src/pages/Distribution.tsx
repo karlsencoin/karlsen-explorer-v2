@@ -339,7 +339,7 @@ export function Distribution() {
           <h2>Rich list</h2>
           <span className="muted small">▲ ▼ NEW: change vs yesterday's snapshot</span>
         </div>
-        {rich.data ? (
+        {rich.data && !rich.error ? (
           <AddressTable rows={rich.data} start={page * RICH_PAGE} tags={tags} showTrend />
         ) : (
           <LoadState error={rich.error} loading={rich.loading} what="Rich list" />

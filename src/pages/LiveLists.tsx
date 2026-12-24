@@ -30,6 +30,7 @@ export function TxsPage() {
         txs={hideCoinbase ? live.transfers : live.txs}
         tags={tags}
         hideCoinbase={hideCoinbase}
+        loading={live.blocks.length === 0}
         onToggleCoinbase={() => setHideCoinbase((v) => !v)}
         paused={paused}
         onTogglePause={() => setPaused((p) => !p)}

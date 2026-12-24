@@ -97,9 +97,9 @@ function TxHistory({ addr, page, onPage }: { addr: string; page: number; onPage:
             </tr>
           </thead>
           <tbody>
-            {!data ? (
+            {error || !data ? (
               <tr className="empty-row">
-                <td colSpan={4}>{error ? `Could not load transactions: ${error.message}` : "Loading…"}</td>
+                <td colSpan={4}>{error ? `Could not load page ${page + 1} of the transactions: ${error.message}` : "Loading…"}</td>
               </tr>
             ) : data.length === 0 ? (
               <tr className="empty-row">
@@ -161,9 +161,9 @@ function Utxos({ addr, page, onPage }: { addr: string; page: number; onPage: (p:
             </tr>
           </thead>
           <tbody>
-            {!data ? (
+            {error || !data ? (
               <tr className="empty-row">
-                <td colSpan={4}>{error ? `Could not load UTXOs: ${error.message}` : "Loading…"}</td>
+                <td colSpan={4}>{error ? `Could not load page ${page + 1} of the UTXOs: ${error.message}` : "Loading…"}</td>
               </tr>
             ) : data.items.length === 0 ? (
               <tr className="empty-row">
@@ -335,9 +335,9 @@ function WalletHistoryView({ addr, page, onPage, tags }: { addr: string; page: n
               </tr>
             </thead>
             <tbody>
-              {!hist.data ? (
+              {hist.error || !hist.data ? (
                 <tr className="empty-row">
-                  <td colSpan={5}>{hist.error ? `Could not load the wallet history: ${hist.error.message}` : "Loading…"}</td>
+                  <td colSpan={5}>{hist.error ? `Could not load page ${page + 1} of the wallet history: ${hist.error.message}` : "Loading…"}</td>
                 </tr>
               ) : hist.data.transactions.length === 0 ? (
                 <tr className="empty-row">

@@ -90,6 +90,8 @@ export function LatestTransactions(props: {
   txs: LiveTx[];
   tags: TagDetails;
   hideCoinbase: boolean;
+  /** Before the first data from the feed, when an empty list means nothing yet. */
+  loading: boolean;
   onToggleCoinbase: () => void;
   paused: boolean;
   onTogglePause: () => void;
@@ -126,7 +128,7 @@ export function LatestTransactions(props: {
           <tbody>
             {rows.length === 0 ? (
               <tr className="empty-row">
-                <td colSpan={4}>{props.hideCoinbase ? "No non-coinbase transactions in the last 24 hours." : "Waiting for transactions…"}</td>
+                <td colSpan={4}>{props.loading ? "Loading…" : props.hideCoinbase ? "No non-coinbase transactions in the last 24 hours." : "Waiting for transactions…"}</td>
               </tr>
             ) : (
               rows.map((t) => (

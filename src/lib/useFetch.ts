@@ -21,6 +21,8 @@ interface Stored<T> {
  * request loads, the previous data stays visible only within the same scope: paging
  * through one address passes `scope` to avoid a layout jump, and opening another
  * address starts empty instead of showing the last one's balance under a new title.
+ * It also stays after a failed request (a pager still needs its total), so a list that
+ * passes `scope` must check `error` before it shows `data`.
  */
 export function useFetch<T>(key: string, fn: (signal: AbortSignal) => Promise<T>, scope: string = key): FetchState<T> {
   const [stored, setStored] = useState<Stored<T>>({ data: undefined, error: undefined, key: undefined, scope: undefined });
